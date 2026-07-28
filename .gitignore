@@ -1,0 +1,14 @@
+node_modules/
+dist/
+data/
+catalog/
+.claude/
+benchmark/results.json
+*.bin
+*.wav
+!tests/fixtures/golden.wav
+*.mp3
+*.m4a
+*.aac
+*.flac
+*.ogg
