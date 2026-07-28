@@ -1,9 +1,10 @@
 import { Recognizer, type CandidateHistogram, type IndexedTrack, type RecognizerStatus, type VisualBatch } from "./recognizer.js";
 import { HistogramView, SpectrogramView } from "./visualizer.js";
 
-// Dev-server paths; the deployed build serves these from the site root.
-const INDEX_URL = "/dist/index.sharded.bin";
-const TRACKS_URL = "/catalog/tracks.json";
+// Resolved against Vite's base so these still work when the site is served
+// from a sub-path (GitHub Pages project sites live at /<repo-name>/, not /).
+const INDEX_URL = `${import.meta.env.BASE_URL}index.sharded.bin`;
+const TRACKS_URL = `${import.meta.env.BASE_URL}catalog/tracks.json`;
 
 type Mode = "mic" | "player" | "upload";
 

@@ -1,6 +1,11 @@
 import { defineConfig } from "vite";
 
 export default defineConfig({
+  // GitHub Pages project site serves this repo at /<repo-name>/, not at the
+  // domain root, so every asset URL must carry that prefix. Change to "/" only
+  // if this ever moves to a user/org site (a repo literally named
+  // <user>.github.io).
+  base: "/shazam/",
   build: {
     target: "es2022",
     // dist/ also holds index.bin and index.sharded.bin — the multi-hour
