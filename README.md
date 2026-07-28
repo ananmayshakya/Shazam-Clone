@@ -2,7 +2,7 @@
 
 A browser-based audio fingerprinting demo — hold a phone or laptop mic near a speaker and it
 identifies which of 8,474 tracks is playing, from about five seconds of noisy audio. **[Live
-demo →](#)**
+demo →](https://ananmayshakya.github.io/Shazam-Clone/)**
 
 ## How it works
 
