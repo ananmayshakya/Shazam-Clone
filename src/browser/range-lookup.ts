@@ -17,6 +17,16 @@ interface ParsedRecord {
   record: PackedRecord;
 }
 
+// One physical file backing a slice of the logical index's global byte
+// range [start, end). The index is split across multiple files on the
+// GitHub Pages deploy because a single file over 100MB can't be pushed to
+// git; locally there's just one part covering the whole file.
+interface PartInfo {
+  url: string;
+  start: number;
+  end: number;
+}
+
 const MAX_CONCURRENT_REQUESTS = 6;
 // Merge candidate range requests separated by less than this many bytes into
 // one request. Uncoalesced, a ~600-hash query fires ~600 requests and the
@@ -31,13 +41,25 @@ export class RangeHashLookup implements HashLookup {
   private readonly blockCache = new Map<number, Promise<ParsedRecord[]>>();
 
   private constructor(
-    private readonly url: string,
+    private readonly parts: readonly PartInfo[],
     private readonly sparseTable: SparseEntry[],
     private readonly fileByteLength: number,
   ) {}
 
-  static async load(url: string): Promise<RangeHashLookup> {
-    const headerBytes = await rangeGet(url, 0, HEADER_BYTE_LENGTH - 1);
+  // `urls` are the index's parts in order, covering its global byte range
+  // contiguously — a single URL for the ordinary same-origin case, or
+  // several for a deploy that had to split the file to stay under a host's
+  // per-file size limit.
+  static async load(urls: readonly string[]): Promise<RangeHashLookup> {
+    const lengths = await Promise.all(urls.map(getContentLength));
+    let cursor = 0;
+    const parts: PartInfo[] = urls.map((url, i) => {
+      const part = { url, start: cursor, end: cursor + lengths[i]! };
+      cursor += lengths[i]!;
+      return part;
+    });
+
+    const headerBytes = await rangeGet(parts, 0, HEADER_BYTE_LENGTH - 1);
     const magic = String.fromCharCode(headerBytes[0]!, headerBytes[1]!, headerBytes[2]!, headerBytes[3]!);
     if (magic !== INDEX_MAGIC) {
       throw new Error(`bad index magic: expected "${INDEX_MAGIC}", got "${magic}"`);
@@ -54,7 +76,7 @@ export class RangeHashLookup implements HashLookup {
     let fileByteLength = HEADER_BYTE_LENGTH + sparseCount * SPARSE_ENTRY_BYTE_LENGTH;
     if (sparseCount > 0) {
       const sparseBytes = await rangeGet(
-        url,
+        parts,
         HEADER_BYTE_LENGTH,
         HEADER_BYTE_LENGTH + sparseCount * SPARSE_ENTRY_BYTE_LENGTH - 1,
       );
@@ -68,7 +90,7 @@ export class RangeHashLookup implements HashLookup {
       fileByteLength += recordCount * RECORD_BYTE_LENGTH;
     }
 
-    return new RangeHashLookup(url, sparseTable, fileByteLength);
+    return new RangeHashLookup(parts, sparseTable, fileByteLength);
   }
 
   // [startBlock, endBlock] block-index range that could contain records for
@@ -126,7 +148,7 @@ export class RangeHashLookup implements HashLookup {
       return cached;
     }
     const { start, end } = this.blockByteRange(blockIndex);
-    const promise = rangeGet(this.url, start, end - 1).then((bytes) =>
+    const promise = rangeGet(this.parts, start, end - 1).then((bytes) =>
       parseBlock(bytes, blockIndex, start),
     );
     this.blockCache.set(blockIndex, promise);
@@ -190,7 +212,7 @@ export class RangeHashLookup implements HashLookup {
     let bytesTransferred = 0;
     let requestCount = 0;
     await runWithConcurrency(merged, MAX_CONCURRENT_REQUESTS, async (range) => {
-      const bytes = await rangeGet(this.url, range.start, range.end - 1);
+      const bytes = await rangeGet(this.parts, range.start, range.end - 1);
       bytesTransferred += bytes.byteLength;
       requestCount += 1;
       for (const blockIndex of range.blocks) {
@@ -255,13 +277,45 @@ async function runWithConcurrency<T>(
   await Promise.all(Array.from({ length: Math.min(concurrency, items.length) }, () => worker()));
 }
 
-// Issues a Range request for [startByte, endByte] (inclusive) and returns the
-// bytes. Throws if the server doesn't honor Range (status 200 instead of
-// 206) — a server that ignores Range returns the whole file with status 200,
-// which would otherwise look like a valid but enormous response instead of
-// an obvious error. Also throws on a non-identity Content-Encoding, since a
-// compressed response makes every byte offset in this file wrong.
-async function rangeGet(url: string, startByte: number, endByte: number): Promise<Uint8Array> {
+// Resolves a [startByte, endByte] (inclusive) request against the global
+// byte range spanned by `parts`, splitting it into one ranged request per
+// part it overlaps (almost always exactly one — COALESCE_GAP_BYTES-merged
+// ranges are far smaller than a part) and concatenating the results in
+// order.
+async function rangeGet(parts: readonly PartInfo[], startByte: number, endByte: number): Promise<Uint8Array> {
+  const endExclusive = endByte + 1;
+  const overlapping = parts.filter((p) => p.start < endExclusive && p.end > startByte);
+  if (overlapping.length === 0) {
+    throw new Error(`byte range ${String(startByte)}-${String(endByte)} falls outside all index parts`);
+  }
+  const chunks = await Promise.all(
+    overlapping.map((p) => {
+      const localStart = Math.max(startByte, p.start) - p.start;
+      const localEnd = Math.min(endExclusive, p.end) - p.start - 1;
+      return rangeGetPart(p.url, localStart, localEnd);
+    }),
+  );
+  if (chunks.length === 1) {
+    return chunks[0]!;
+  }
+  const total = chunks.reduce((sum, c) => sum + c.byteLength, 0);
+  const merged = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    merged.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return merged;
+}
+
+// Issues a Range request for [startByte, endByte] (inclusive) against a
+// single part's URL and returns the bytes. Throws if the server doesn't
+// honor Range (status 200 instead of 206) — a server that ignores Range
+// returns the whole file with status 200, which would otherwise look like a
+// valid but enormous response instead of an obvious error. Also throws on a
+// non-identity Content-Encoding, since a compressed response makes every
+// byte offset in this file wrong.
+async function rangeGetPart(url: string, startByte: number, endByte: number): Promise<Uint8Array> {
   const response = await fetch(url, {
     headers: { Range: `bytes=${String(startByte)}-${String(endByte)}` },
   });
@@ -285,4 +339,18 @@ async function rangeGet(url: string, startByte: number, endByte: number): Promis
   }
   const buffer = await response.arrayBuffer();
   return new Uint8Array(buffer);
+}
+
+// HEAD request to learn a part's byte length, used to build the cumulative
+// global-offset table across parts before any Range request can be issued.
+async function getContentLength(url: string): Promise<number> {
+  const response = await fetch(url, { method: "HEAD" });
+  if (!response.ok) {
+    throw new Error(`HEAD ${url} returned status ${String(response.status)}`);
+  }
+  const length = response.headers.get("content-length");
+  if (length === null) {
+    throw new Error(`HEAD ${url} response is missing Content-Length`);
+  }
+  return Number(length);
 }

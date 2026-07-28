@@ -146,3 +146,66 @@ npm run dev
 (`dist/index.bin`, `dist/index.sharded.bin`) and the catalog metadata (`catalog/tracks.json`) are
 built separately via `npm run build:index` and `npm run write:index` and are not part of the
 repository — see the scripts in `package.json` for the full ingest → fingerprint → index pipeline.
+
+## Deploying to GitHub Pages
+
+`dist/index.sharded.bin` is ~115MB — over GitHub's 100MB hard per-file git push limit (a
+server-side pre-receive hook, not a Pages-specific quirk; git LFS doesn't help either, since Pages
+serves the raw LFS pointer file instead of resolving it). A GitHub Release asset was tried instead
+and rejected: Release assets don't send `Access-Control-Allow-Origin`, so a cross-origin Range
+fetch from the Pages origin fails CORS entirely (confirmed via `curl` — no ACAO header on the GET
+or the Range GET, and an OPTIONS preflight against `github.com` 404s).
+
+The fix that's actually in place: `npm run deploy:prepare` (`src/node/deploy.ts`) splits
+`index.sharded.bin` into same-origin part files under 80MB each
+(`index.sharded.part0.bin`, `index.sharded.part1.bin`, ...; currently 2 parts at ~57.7MB) and bakes
+their filenames into the build via the `VITE_INDEX_FILENAMES` env var. In the browser,
+`src/browser/range-lookup.ts`'s `RangeHashLookup` treats the index as one logical byte range spread
+across however many part files there are — it `HEAD`s each part to learn its length, builds a
+cumulative offset table, and for every logical `[start, end]` range request fans out to whichever
+part file(s) it overlaps (almost always exactly one) and concatenates the results. Locally
+(`npm run dev` / plain `npm run build`), `VITE_INDEX_FILENAMES` is unset and the app falls back to
+a single `index.sharded.bin`, so this is invisible outside the Pages deploy path. Verified against
+the real 116MB index in this repo: `npx tsc --noEmit`, `npx vitest run tests/range-lookup.test.ts`
+(includes multi-part-aware cases), and `npm run verify:range` (single-part, against the real
+index) all pass; the 2-part split was additionally checked byte-for-byte against the unsplit file
+and against 8 real tracks' top-match results.
+
+To publish:
+
+```bash
+npm run deploy:prepare   # rebuilds dist/, assembles site/ (git-ignored) with the split index
+```
+
+`site/` is a disposable, separate git repository (gitignored from this repo) — `deploy:prepare`
+deletes and recreates the whole directory every run, including any `.git` inside it. If `site/`
+isn't already a git repo (first time, or after a `deploy:prepare` wiped it), re-init it:
+
+```bash
+cd site
+git init
+git checkout -b gh-pages
+git add -A
+git commit -m "deploy site"
+git remote add origin https://github.com/ananmayshakya/Shazam-Clone.git
+git push -f origin gh-pages
+```
+
+If `site/` is already on `gh-pages` with a remote configured, just `git add -A && git commit -m
+"..." && git push -f origin gh-pages`.
+
+Then, one-time only: repo Settings → Pages → Source: "Deploy from a branch" → Branch: `gh-pages`,
+folder `/ (root)` → Save. Site is served at `https://ananmayshakya.github.io/Shazam-Clone/`.
+
+**Post-deploy checklist:**
+- Page loads, no console errors, no 404s on assets or on either `index.sharded.part*.bin`.
+- DevTools Network tab: requests to the part files return 206 with `Content-Range` and no
+  `Content-Encoding` header (GitHub Pages/Fastly can briefly mis-serve gzip on a fresh publish —
+  check twice, it settles within a minute).
+- "Start listening" triggers an HTTPS mic-permission prompt; one mic ID and one file-upload ID
+  both succeed.
+- Works on a phone.
+
+If the catalog grows enough that even an 80MB target part starts landing close to 100MB (e.g. more
+than ~2.3x today's catalog), lower `TARGET_PART_BYTES` in `src/node/deploy.ts` — it re-splits
+automatically based on the current file size, no other code changes needed.

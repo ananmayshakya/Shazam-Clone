@@ -126,7 +126,7 @@ describe("RangeHashLookup", () => {
     handle = await startRangeServer(sharded);
 
     const inMemory = await InMemoryHashIndex.load(await writePlainIndexFile(records));
-    const ranged = await RangeHashLookup.load(handle.url);
+    const ranged = await RangeHashLookup.load([handle.url]);
 
     for (const hash of [5, 7, 9, 6, 1000]) {
       expect(await ranged.get(hash)).toEqual(inMemory.get(hash));
@@ -158,7 +158,7 @@ describe("RangeHashLookup", () => {
       .map((e) => e.trackId)
       .sort((a, b) => a - b);
 
-    const ranged = await RangeHashLookup.load(handle.url);
+    const ranged = await RangeHashLookup.load([handle.url]);
     const got = (await ranged.get(targetHash)).map((r) => r.trackId).sort((a, b) => a - b);
     expect(got).toEqual(expected);
     expect(got.length).toBe(10);
@@ -174,7 +174,7 @@ describe("RangeHashLookup", () => {
     const sharded = buildShardedIndex(records);
     handle = await startRangeServer(sharded);
 
-    const ranged = await RangeHashLookup.load(handle.url);
+    const ranged = await RangeHashLookup.load([handle.url]);
     const requestsAfterLoad = handle.requestCount();
 
     const stats = await ranged.prefetch([10, 20, 30, 4990]); // first three share a block; last is far away
@@ -195,7 +195,7 @@ describe("RangeHashLookup", () => {
     const sharded = buildShardedIndex(records);
     handle = await startRangeServer(sharded, { ignoreRange: true });
 
-    await expect(RangeHashLookup.load(handle.url)).rejects.toThrow(/status 200/);
+    await expect(RangeHashLookup.load([handle.url])).rejects.toThrow(/status 200/);
   });
 
   it("throws on a non-identity Content-Encoding", async () => {
@@ -205,7 +205,7 @@ describe("RangeHashLookup", () => {
     const sharded = buildShardedIndex(records);
     handle = await startRangeServer(sharded, { lieGzip: true });
 
-    await expect(RangeHashLookup.load(handle.url)).rejects.toThrow(/Content-Encoding/);
+    await expect(RangeHashLookup.load([handle.url])).rejects.toThrow(/Content-Encoding/);
   });
 
   it("throws the monotonicity integrity error when a block's bytes are corrupted", async () => {
@@ -230,7 +230,7 @@ describe("RangeHashLookup", () => {
       },
     });
 
-    const ranged = await RangeHashLookup.load(handle.url);
+    const ranged = await RangeHashLookup.load([handle.url]);
     // Lands in the second block (records 1024-1999), which is >1000 bytes and
     // gets corrupted above regardless of which hash is being looked up.
     await expect(ranged.get(1500)).rejects.toThrow(/integrity violation/);

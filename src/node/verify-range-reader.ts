@@ -39,6 +39,11 @@ const QUERY_LENGTH_S = 5;
 // that requires an actual GitHub Pages deployment and is reported separately.
 async function serveShardedIndex(filePath: string, fileSize: number): Promise<{ url: string; close: () => Promise<void> }> {
   const server = createServer((req, res) => {
+    if (req.method === "HEAD") {
+      res.writeHead(200, { "Content-Length": String(fileSize) });
+      res.end();
+      return;
+    }
     const rangeHeader = req.headers.range;
     if (!rangeHeader) {
       res.writeHead(200, { "Content-Length": String(fileSize) });
@@ -92,7 +97,7 @@ async function main(): Promise<void> {
   const server = await serveShardedIndex(shardedPath, shardedStat.size);
   const [inMemory, ranged, tracksJson, fmaTrackIdMap] = await Promise.all([
     InMemoryHashIndex.load(plainPath),
-    RangeHashLookup.load(server.url),
+    RangeHashLookup.load([server.url]),
     readFile(tracksPath, "utf8").then((t) => JSON.parse(t) as { trackId: number; source: string }[]),
     loadFmaTrackIdMap(),
   ]);

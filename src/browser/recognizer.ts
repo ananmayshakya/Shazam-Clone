@@ -80,9 +80,9 @@ export class Recognizer {
   private indexBytesFetched = 0;
   private lastCandidates: CandidateHistogram[] = [];
 
-  async init(indexUrl: string, tracksUrl: string): Promise<void> {
+  async init(indexUrls: readonly string[], tracksUrl: string): Promise<void> {
     const [lookup, tracks] = await Promise.all([
-      RangeHashLookup.load(indexUrl),
+      RangeHashLookup.load(indexUrls),
       fetch(tracksUrl).then((r) => r.json() as Promise<IndexedTrack[]>),
     ]);
     this.lookup = lookup;

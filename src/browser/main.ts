@@ -3,7 +3,13 @@ import { HistogramView, SpectrogramView } from "./visualizer.js";
 
 // Resolved against Vite's base so these still work when the site is served
 // from a sub-path (GitHub Pages project sites live at /<repo-name>/, not /).
-const INDEX_URL = `${import.meta.env.BASE_URL}index.sharded.bin`;
+// VITE_INDEX_FILENAMES overrides the single default filename for the Pages
+// deploy, where the 115MB index exceeds GitHub's 100MB git push limit and is
+// split into multiple same-origin files instead (see range-lookup.ts).
+const INDEX_FILENAMES: readonly string[] = import.meta.env.VITE_INDEX_FILENAMES
+  ? (import.meta.env.VITE_INDEX_FILENAMES as string).split(",")
+  : ["index.sharded.bin"];
+const INDEX_URLS = INDEX_FILENAMES.map((name) => `${import.meta.env.BASE_URL}${name}`);
 const TRACKS_URL = `${import.meta.env.BASE_URL}catalog/tracks.json`;
 
 type Mode = "mic" | "player" | "upload";
@@ -177,7 +183,7 @@ let lastAcceptedTrackId: number | undefined;
 const recognizer = new Recognizer();
 
 statusLine.textContent = "Loading catalog and index...";
-const initPromise = recognizer.init(INDEX_URL, TRACKS_URL);
+const initPromise = recognizer.init(INDEX_URLS, TRACKS_URL);
 initPromise
   .then(() => {
     statusLine.textContent = `Ready — ${String(recognizer.catalog.length)} tracks indexed.`;
