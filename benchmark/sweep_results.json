@@ -1,0 +1,125 @@
+{
+  "points": [
+    {
+      "label": "density=15",
+      "targetPeaksPerSecond": 15,
+      "fanout": 5,
+      "accuracy": 98,
+      "accuracyCorrect": 98,
+      "accuracyTotal": 100,
+      "falsePositiveRate": 10,
+      "falsePositiveCount": 10,
+      "falsePositiveTotal": 100,
+      "indexSizeBytes": 16027648,
+      "failedTrackCount": 0
+    },
+    {
+      "label": "density=20",
+      "targetPeaksPerSecond": 20,
+      "fanout": 5,
+      "accuracy": 100,
+      "accuracyCorrect": 100,
+      "accuracyTotal": 100,
+      "falsePositiveRate": 28.000000000000004,
+      "falsePositiveCount": 28,
+      "falsePositiveTotal": 100,
+      "indexSizeBytes": 21356128,
+      "failedTrackCount": 0
+    },
+    {
+      "label": "density=25",
+      "targetPeaksPerSecond": 25,
+      "fanout": 5,
+      "accuracy": 100,
+      "accuracyCorrect": 100,
+      "accuracyTotal": 100,
+      "falsePositiveRate": 37,
+      "falsePositiveCount": 37,
+      "falsePositiveTotal": 100,
+      "indexSizeBytes": 26580224,
+      "failedTrackCount": 0
+    },
+    {
+      "label": "density=30",
+      "targetPeaksPerSecond": 30,
+      "fanout": 5,
+      "accuracy": 100,
+      "accuracyCorrect": 100,
+      "accuracyTotal": 100,
+      "falsePositiveRate": 54,
+      "falsePositiveCount": 54,
+      "falsePositiveTotal": 100,
+      "indexSizeBytes": 31615656,
+      "failedTrackCount": 0
+    },
+    {
+      "label": "density=40",
+      "targetPeaksPerSecond": 40,
+      "fanout": 5,
+      "accuracy": 100,
+      "accuracyCorrect": 100,
+      "accuracyTotal": 100,
+      "falsePositiveRate": 76,
+      "falsePositiveCount": 76,
+      "falsePositiveTotal": 100,
+      "indexSizeBytes": 40757928,
+      "failedTrackCount": 1
+    },
+    {
+      "label": "density=50",
+      "targetPeaksPerSecond": 50,
+      "fanout": 5,
+      "accuracy": 99,
+      "accuracyCorrect": 99,
+      "accuracyTotal": 100,
+      "falsePositiveRate": 82,
+      "falsePositiveCount": 82,
+      "falsePositiveTotal": 100,
+      "indexSizeBytes": 48575736,
+      "failedTrackCount": 2
+    },
+    {
+      "label": "fanout=3",
+      "targetPeaksPerSecond": 20,
+      "fanout": 3,
+      "accuracy": 99,
+      "accuracyCorrect": 99,
+      "accuracyTotal": 100,
+      "falsePositiveRate": 6,
+      "falsePositiveCount": 6,
+      "falsePositiveTotal": 100,
+      "indexSizeBytes": 12835672,
+      "failedTrackCount": 0
+    },
+    {
+      "label": "fanout=5",
+      "targetPeaksPerSecond": 20,
+      "fanout": 5,
+      "accuracy": 100,
+      "accuracyCorrect": 100,
+      "accuracyTotal": 100,
+      "falsePositiveRate": 28.000000000000004,
+      "falsePositiveCount": 28,
+      "falsePositiveTotal": 100,
+      "indexSizeBytes": 21356128,
+      "failedTrackCount": 0
+    },
+    {
+      "label": "fanout=8",
+      "targetPeaksPerSecond": 20,
+      "fanout": 8,
+      "accuracy": 100,
+      "accuracyCorrect": 100,
+      "accuracyTotal": 100,
+      "falsePositiveRate": 56.00000000000001,
+      "falsePositiveCount": 56,
+      "falsePositiveTotal": 100,
+      "indexSizeBytes": 34080616,
+      "failedTrackCount": 0
+    }
+  ],
+  "chosen": {
+    "targetPeaksPerSecond": 20,
+    "fanout": 5
+  }
+}
