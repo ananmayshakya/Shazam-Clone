@@ -5,7 +5,7 @@ export default defineConfig({
   // domain root, so every asset URL must carry that prefix. Change to "/" only
   // if this ever moves to a user/org site (a repo literally named
   // <user>.github.io).
-  base: "/shazam/",
+  base: "/Shazam-Clone/",
   build: {
     target: "es2022",
     // dist/ also holds index.bin and index.sharded.bin — the multi-hour
