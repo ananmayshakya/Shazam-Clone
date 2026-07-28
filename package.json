@@ -16,7 +16,8 @@
     "benchmark": "tsx --max-old-space-size=4096 src/node/benchmark.ts",
     "sweep": "tsx --max-old-space-size=4096 src/node/sweep.ts",
     "write:index": "tsx src/node/write-index.ts",
-    "verify:range": "tsx src/node/verify-range-reader.ts"
+    "verify:range": "tsx src/node/verify-range-reader.ts",
+    "deploy:prepare": "tsx src/node/deploy.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

@@ -6,7 +6,7 @@ export default tseslint.config(
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
-    ignores: ["dist/**", "node_modules/**", "catalog/**"],
+    ignores: ["dist/**", "site/**", "node_modules/**", "catalog/**"],
   },
   {
     files: ["src/fingerprint/**/*.ts"],
